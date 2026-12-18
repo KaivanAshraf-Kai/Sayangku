@@ -1,0 +1,144 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="theme-color" content="#240710">
+<title>Only You ♡</title>
+<style>
+*{box-sizing:border-box}
+html,body{margin:0;width:100%;height:100%;overflow:hidden}
+body{background:#240710;color:#ffd5e1;font-family:Georgia,serif}
+canvas{position:fixed;inset:0;width:100%;height:100%;display:block}
+.header{position:fixed;top:7.5%;left:0;width:100%;text-align:center;z-index:2;pointer-events:none}
+.kicker{font-size:10px;letter-spacing:4px;color:#d88ba3;margin-bottom:10px}
+h1{font-size:clamp(25px,6vw,38px);font-weight:normal;margin:0;color:#ffd5e1;text-shadow:0 0 12px #e64c7066;animation:pulse 2.8s ease-in-out infinite}
+.caption{position:fixed;bottom:11%;left:0;width:100%;text-align:center;z-index:2;pointer-events:none;padding:0 12px}
+.caption p{margin:0;color:#d9a0b2;font-size:12px;line-height:1.8;letter-spacing:1px}
+.footer{position:fixed;bottom:22px;left:0;width:100%;text-align:center;z-index:2;font-size:9px;letter-spacing:2px;color:#bd8295;pointer-events:none}
+@keyframes pulse{0%,100%{transform:scale(1)}50%{transform:scale(1.035)}}
+@media(prefers-reduced-motion:reduce){h1{animation:none}}
+</style>
+</head>
+<body>
+<canvas id="scene"></canvas>
+<header class="header"><div class="kicker">A LITTLE UNIVERSE OF LOVE</div><h1>♡ I LOVE YOU ♡</h1></header>
+<section class="caption"><p>In every language, in every universe.<br>It will always be you.</p></section>
+<div class="footer">MADE WITH LOVE, JUST FOR YOU ♡</div>
+<script>
+(()=>{
+ const canvas=document.getElementById("scene"),ctx=canvas.getContext("2d",{alpha:false});
+ if(!ctx)return;
+ const phrases=[
+ "Aku cinta kamu","I love you","Je t'aime","Ti amo","Te amo","Ich liebe dich","Eu te amo",
+ "Seni seviyorum","愛してる","사랑해","我爱你","Я тебя люблю","أحبك","Mahal kita",
+ "Nakupenda","Kocham cię","Ik hou van jou","Jeg elsker deg","Jag älskar dig","Szeretlek",
+ "Σ' αγαπώ","Te iubesc","Volim te","T'estimo","Mi amas vin","Saya sayang awak",
+ "Te quiero","Aroha ahau ki a koe","Mwen renmen ou","Mo nifẹ rẹ","Ke a go rata",
+ "Ana bahebak","Main tumse pyaar karta hoon","Tora dost daram"
+ ];
+ let w=0,h=0,dpr=1,words=[],stars=[],frame=0,last=0,raf=0;
+ function bezier(a,b,c,d,t){
+   const u=1-t;
+   return {x:u*u*u*a.x+3*u*u*t*b.x+3*u*t*t*c.x+t*t*t*d.x,
+           y:u*u*u*a.y+3*u*u*t*b.y+3*u*t*t*c.y+t*t*t*d.y};
+ }
+ // The outline starts and ends at the deep center cleft.
+ function heartOutline(){
+   const curves=[
+    [{x:0,y:-.34},{x:-.08,y:-.72},{x:-.58,y:-.72},{x:-.58,y:-.28}],
+    [{x:-.58,y:-.28},{x:-.58,y:.16},{x:-.20,y:.62},{x:0,y:.94}],
+    [{x:0,y:.94},{x:.20,y:.62},{x:.58,y:.16},{x:.58,y:-.28}],
+    [{x:.58,y:-.28},{x:.58,y:-.72},{x:.08,y:-.72},{x:0,y:-.34}]
+   ];
+   const p=[];
+   for(const c of curves)for(let i=0;i<120;i++)p.push(bezier(c[0],c[1],c[2],c[3],i/120));
+   return p;
+ }
+ // Return EVERY separate horizontal slice. This preserves the notch between the lobes.
+ function spansAtY(poly,y){
+   const xs=[];
+   for(let i=0;i<poly.length;i++){
+     const a=poly[i],b=poly[(i+1)%poly.length];
+     if((a.y<=y&&b.y>y)||(b.y<=y&&a.y>y)){
+       const t=(y-a.y)/(b.y-a.y);
+       xs.push(a.x+(b.x-a.x)*t);
+     }
+   }
+   xs.sort((a,b)=>a-b);
+   const spans=[];
+   for(let i=0;i+1<xs.length;i+=2)spans.push([xs[i],xs[i+1]]);
+   return spans;
+ }
+ function addPhraseLine(left,right,y,font,gap){
+   const width=right-left;
+   if(width<18)return;
+   ctx.font=`${font}px Georgia,serif`;
+   const chosen=[];let used=0,tries=0;
+   while(tries<phrases.length*2){
+     const text=phrases[phraseIndex%phrases.length],tw=ctx.measureText(text).width;
+     const next=used+(chosen.length?gap:0)+tw;
+     if(next>width)break;
+     chosen.push({text,width:tw});used=next;phraseIndex++;tries++;
+   }
+   if(!chosen.length){
+     for(let j=0;j<phrases.length;j++){
+       const text=phrases[(phraseIndex+j)%phrases.length],tw=ctx.measureText(text).width;
+       if(tw<=width){chosen.push({text,width:tw});used=tw;phraseIndex+=j+1;break;}
+     }
+   }
+   if(!chosen.length)return;
+   let x=left+(width-used)/2;
+   for(const item of chosen){
+     words.push({text:item.text,x:x+item.width/2,y,phase:Math.random()*6.28,
+       speed:.7+Math.random()*.35,pink:Math.random()>.42});
+     x+=item.width+gap;
+   }
+ }
+ let phraseIndex=0;
+ function buildHeart(){
+   words=[];phraseIndex=0;
+   const mobile=w<390,font=mobile?6.5:8,gap=mobile?4.2:6;
+   const heartW=Math.min(w*.84,350),heartH=Math.min(h*.36,310);
+   const cx=w/2,cy=h*.51,poly=heartOutline();
+   const count=mobile?54:58;
+   for(let r=0;r<count;r++){
+     const ny=-.715+(1.655*r/(count-1));
+     const spans=spansAtY(poly,ny);
+     const y=cy+ny*heartH;
+     // Crucial: upper-left and upper-right lobes are laid out independently.
+     for(const [a,b] of spans){
+       addPhraseLine(cx+a*heartW,cx+b*heartW,y,font,gap);
+     }
+   }
+ }
+ function resize(){
+   w=innerWidth;h=innerHeight;dpr=Math.min(devicePixelRatio||1,1.2);
+   canvas.width=Math.round(w*dpr);canvas.height=Math.round(h*dpr);
+   ctx.setTransform(dpr,0,0,dpr,0,0);
+   stars=Array.from({length:22},()=>({x:Math.random()*w,y:Math.random()*h,s:.6+Math.random(),a:.15+Math.random()*.28}));
+   buildHeart();
+ }
+ function draw(t){
+   raf=requestAnimationFrame(draw);if(t-last<33)return;last=t;frame++;
+   ctx.fillStyle="#240710";ctx.fillRect(0,0,w,h);
+   for(const s of stars){ctx.globalAlpha=s.a;ctx.fillStyle="#ffd6e3";ctx.fillRect(s.x,s.y,s.s,s.s);}
+   const beat=1+Math.sin(frame*.035)*.018;
+   for(const p of words){
+     const x=w/2+(p.x-w/2)*beat;
+     const y=h/2+(p.y-h/2)*beat+Math.sin(frame*.018*p.speed+p.phase)*.5;
+     ctx.globalAlpha=.9;ctx.fillStyle=p.pink?"#ffb2c9":"#e34c70";
+     ctx.font=`${w<390?6.5:8}px Georgia,serif`;ctx.textAlign="center";ctx.textBaseline="middle";
+     ctx.fillText(p.text,x,y);
+   }
+   ctx.globalAlpha=.3;ctx.fillStyle="#ff91b3";ctx.font="14px Georgia,serif";
+   for(let i=0;i<4;i++){const x=(i*173+frame*.18)%w,y=h-((frame*.22+i*151)%(h+20));ctx.fillText("♥",x,y);}
+   ctx.globalAlpha=1;
+ }
+ addEventListener("resize",resize,{passive:true});
+ document.addEventListener("visibilitychange",()=>{if(document.hidden)cancelAnimationFrame(raf);else{last=0;raf=requestAnimationFrame(draw);}});
+ resize();raf=requestAnimationFrame(draw);
+})();
+</script>
+</body>
+</html>
